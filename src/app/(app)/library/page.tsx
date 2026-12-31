@@ -2,16 +2,32 @@
 
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import { Search, Heart, BookOpen, Bookmark, Check, Star, Trash2, Filter, Loader2, Plus } from "lucide-react";
-import { Container, SectionTitle, EmptyState, Card, Badge, Button } from "@/components/ui";
+import {
+  Search,
+  Heart,
+  BookOpen,
+  Bookmark,
+  Check,
+  Star,
+  Trash2,
+  Filter,
+  Loader2,
+  Plus,
+} from "lucide-react";
+import { Container, EmptyState, Card, Badge } from "@/components/ui";
 import { BookCover } from "@/components/book-card";
 import { cn } from "@/lib/utils";
-import { BOOKS } from "@/lib/data";
 import type { BookStatus, UserBook, Book } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import { createClient } from "@/lib/supabase/client";
+import {
+  removeBookFromLibrary,
+  updateUserBookProgress,
+  toggleFavoriteInLibrary,
+} from "@/lib/book-actions";
 
 const TABS: { id: BookStatus | "all"; label: string; icon: React.ReactNode }[] = [
+  { id: "all", label: "All Books", icon: <BookOpen className="h-4 w-4" /> },
   { id: "reading", label: "Currently Reading", icon: <BookOpen className="h-4 w-4" /> },
   { id: "want", label: "Want to Read", icon: <Bookmark className="h-4 w-4" /> },
   { id: "finished", label: "Finished", icon: <Check className="h-4 w-4" /> },
@@ -21,18 +37,38 @@ const TABS: { id: BookStatus | "all"; label: string; icon: React.ReactNode }[] =
 
 export default function LibraryPage() {
   const { user, isConfigured } = useAuth();
-  const [tab, setTab] = useState<BookStatus | "all">("reading");
+  const [tab, setTab] = useState<BookStatus | "all">("all");
   const [query, setQuery] = useState("");
   const [genreFilter, setGenreFilter] = useState<string | null>(null);
-  const [userBooks, setUserBooks] = useState<(UserBook & { book: Book; noteCount: number; quoteCount: number })[]>([]);
+  const [userBooks, setUserBooks] = useState<
+    (UserBook & { book: Book; noteCount: number; quoteCount: number })[]
+  >([]);
   const [loading, setLoading] = useState(true);
 
-  // Load real user books from Supabase strictly
+  // Load real user books strictly associated with authenticated user
   useEffect(() => {
     async function fetchLibrary() {
       setLoading(true);
-      if (!isConfigured || !user) {
+      if (!user) {
         setUserBooks([]);
+        setLoading(false);
+        return;
+      }
+
+      if (!isConfigured) {
+        if (typeof window !== "undefined") {
+          try {
+            const raw = localStorage.getItem(`bookbloom_user_books_${user.id}`);
+            if (raw) {
+              const list = JSON.parse(raw);
+              setUserBooks(list);
+            } else {
+              setUserBooks([]);
+            }
+          } catch {
+            setUserBooks([]);
+          }
+        }
         setLoading(false);
         return;
       }
@@ -42,42 +78,59 @@ export default function LibraryPage() {
         const { data, error } = await supabase
           .from("user_books")
           .select("*, books(*), notes(id), quotes(id)")
-          .eq("user_id", user.id);
+          .eq("user_id", user.id)
+          .order("updated_at", { ascending: false });
+
+        if (error) {
+          console.error("Fetch library query error:", error);
+          setUserBooks([]);
+          return;
+        }
 
         if (data && data.length > 0) {
-          const parsed = data.map((row: any) => {
-            const b = row.books || BOOKS[0];
-            const pageCount = b.page_count || 300;
-            const progress = row.status === "finished" ? 100 : Math.min(100, Math.round(((row.current_page || 0) / pageCount) * 100));
-            return {
-              id: row.id,
-              bookId: row.book_id,
-              status: row.status as BookStatus,
-              currentPage: row.current_page || 0,
-              startedAt: row.started_at,
-              finishedAt: row.finished_at,
-              rating: row.rating ? Number(row.rating) : undefined,
-              isFavorite: Boolean(row.is_favorite),
-              source: (row.source || "manual") as "manual" | "kindle",
-              progress,
-              book: {
-                id: b.id,
-                externalId: b.external_id,
-                title: b.title,
-                author: b.author,
-                description: b.description || "",
-                coverUrl: b.cover_url || "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80",
-                isbn: b.isbn,
-                genres: b.genres || [b.genre || "Fiction"],
-                pageCount,
-                publishedDate: b.published_date || "2023",
-                rating: b.rating ? Number(b.rating) : 4.5,
-                moods: b.moods || [],
-              },
-              noteCount: row.notes?.length || 0,
-              quoteCount: row.quotes?.length || 0,
-            };
-          });
+          const parsed = data
+            .filter((row: any) => Boolean(row.books))
+            .map((row: any) => {
+              const b = row.books;
+              const pageCount = b.page_count || 300;
+              const progress =
+                row.status === "finished"
+                  ? 100
+                  : Math.min(
+                      100,
+                      Math.round(((row.current_page || 0) / pageCount) * 100)
+                    );
+              return {
+                id: row.id,
+                bookId: row.book_id,
+                status: row.status as BookStatus,
+                currentPage: row.current_page || 0,
+                startedAt: row.started_at,
+                finishedAt: row.finished_at,
+                rating: row.rating ? Number(row.rating) : undefined,
+                isFavorite: Boolean(row.is_favorite),
+                source: (row.source || "manual") as "manual" | "kindle",
+                progress,
+                book: {
+                  id: b.id,
+                  externalId: b.external_id,
+                  title: b.title,
+                  author: b.author,
+                  description: b.description || "",
+                  coverUrl:
+                    b.cover_url ||
+                    "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80",
+                  isbn: b.isbn,
+                  genres: b.genres || [b.genre || "Fiction"],
+                  pageCount,
+                  publishedDate: b.published_date || "2023",
+                  rating: b.rating ? Number(b.rating) : 4.5,
+                  moods: b.moods || [],
+                },
+                noteCount: row.notes?.length || 0,
+                quoteCount: row.quotes?.length || 0,
+              };
+            });
           setUserBooks(parsed);
         } else {
           setUserBooks([]);
@@ -91,6 +144,12 @@ export default function LibraryPage() {
     }
 
     fetchLibrary();
+
+    const handleFocus = () => {
+      fetchLibrary();
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
   }, [isConfigured, user]);
 
   const allGenres = useMemo(() => {
@@ -126,22 +185,21 @@ export default function LibraryPage() {
   }, [userBooks, tab, query, genreFilter]);
 
   async function handleToggleFavorite(ubId: string, currentFav: boolean) {
+    if (!user) return;
     const nextFav = !currentFav;
     setUserBooks((prev) =>
       prev.map((ub) => (ub.id === ubId ? { ...ub, isFavorite: nextFav } : ub))
     );
 
-    if (isConfigured && user) {
-      try {
-        const supabase = createClient();
-        await supabase.from("user_books").update({ is_favorite: nextFav }).eq("id", ubId);
-      } catch (e) {
-        console.warn("Favorite error:", e);
-      }
+    try {
+      await toggleFavoriteInLibrary(user.id, ubId, currentFav);
+    } catch (e) {
+      console.warn("Favorite error:", e);
     }
   }
 
   async function handleUpdatePage(ubId: string, newPage: number, totalPages: number) {
+    if (!user) return;
     const clamped = Math.max(0, Math.min(totalPages, newPage));
     const isFinished = clamped >= totalPages;
     const nextStatus = isFinished ? "finished" : "reading";
@@ -163,37 +221,26 @@ export default function LibraryPage() {
       )
     );
 
-    if (isConfigured && user) {
-      try {
-        const supabase = createClient();
-        await supabase.from("user_books").update({
-          current_page: clamped,
-          status: nextStatus,
-          finished_at: isFinished ? new Date().toISOString() : null,
-        }).eq("id", ubId);
-
-        // Record real reading activity for streak and heatmap
-        await supabase.from("reading_activity").insert({
-          user_id: user.id,
-          book_id: targetUb?.bookId || null,
-          pages_read: Math.max(1, Math.min(60, clamped)),
-          date: new Date().toISOString().slice(0, 10),
-        });
-      } catch (e) {
-        console.warn("Page progress error:", e);
-      }
+    try {
+      await updateUserBookProgress(
+        user.id,
+        ubId,
+        newPage,
+        totalPages,
+        targetUb?.bookId
+      );
+    } catch (e) {
+      console.warn("Page progress error:", e);
     }
   }
 
   async function handleRemoveBook(ubId: string) {
+    if (!user) return;
     setUserBooks((prev) => prev.filter((ub) => ub.id !== ubId));
-    if (isConfigured && user) {
-      try {
-        const supabase = createClient();
-        await supabase.from("user_books").delete().eq("id", ubId);
-      } catch (e) {
-        console.warn("Remove book error:", e);
-      }
+    try {
+      await removeBookFromLibrary(user.id, ubId);
+    } catch (e) {
+      console.warn("Remove book error:", e);
     }
   }
 
@@ -299,17 +346,19 @@ export default function LibraryPage() {
           icon={<BookOpen className="h-6 w-6" />}
           title="No books here yet"
           description={
-            tab === "reading"
-              ? "Start a book from Discover and it will bloom here."
-              : tab === "want"
-                ? "Add a book to your wishlist from Discover."
-                : tab === "finished"
-                  ? "Finish a book to add it to your accomplishments shelf."
-                  : tab === "favorite"
-                    ? "Mark books as favorite to collect them here."
-                    : tab === "kindle"
-                      ? "Import your Kindle books to view them on this shelf."
-                      : "Once you add books, they'll appear here."
+            tab === "all"
+              ? "Your library is empty. Find books in Discover and click 'Add to My Library' to start building your personal shelves."
+              : tab === "reading"
+                ? "Start a book from Discover and it will bloom here."
+                : tab === "want"
+                  ? "Add a book to your wishlist from Discover."
+                  : tab === "finished"
+                    ? "Finish a book to add it to your accomplishments shelf."
+                    : tab === "favorite"
+                      ? "Mark books as favorite to collect them here."
+                      : tab === "kindle"
+                        ? "Import your Kindle books to view them on this shelf."
+                        : "Once you add books, they'll appear here."
           }
           action={
             <Link
@@ -397,14 +446,18 @@ export default function LibraryPage() {
                     <div className="mt-2 flex items-center justify-between text-xs">
                       <button
                         type="button"
-                        onClick={() => handleUpdatePage(ub.id, ub.currentPage + 20, book.pageCount)}
+                        onClick={() =>
+                          handleUpdatePage(ub.id, ub.currentPage + 20, book.pageCount)
+                        }
                         className="text-rose-500 font-medium hover:underline"
                       >
                         +20 pages
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleUpdatePage(ub.id, book.pageCount, book.pageCount)}
+                        onClick={() =>
+                          handleUpdatePage(ub.id, book.pageCount, book.pageCount)
+                        }
                         className="text-sage-600 font-medium hover:underline"
                       >
                         Finish book ✓

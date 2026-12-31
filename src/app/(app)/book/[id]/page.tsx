@@ -24,9 +24,15 @@ import {
   NotebookPen,
   Quote as QuoteIcon,
   Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { createClient } from "@/lib/supabase/client";
+import {
+  saveBookToLibrary,
+  getUserBookForBook,
+  isValidUuid,
+} from "@/lib/book-actions";
 import type { Book, Note, Quote, UserBook } from "@/lib/types";
 
 export default function BookPage({
@@ -43,91 +49,118 @@ export default function BookPage({
   const [recommendations, setRecommendations] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadBookData() {
       setLoading(true);
+      setFeedbackError(null);
+      setFeedbackSuccess(null);
       try {
-        // 1. Try finding in static or fetch from API
+        // 1. Try finding in static or fetch from API / Supabase
         const staticMatch = BOOKS.find((b) => b.id === id || b.externalId === id);
-        if (staticMatch) {
-          setBook(staticMatch);
-        } else {
-          const res = await fetch(`/api/books/${id}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.book) setBook(data.book);
-          } else {
-            // fallback
-            setBook(BOOKS[0]);
+        let resolvedBook: Book | null = staticMatch || null;
+
+        if (!resolvedBook && isValidUuid(id)) {
+          const supabase = createClient();
+          const { data: dbBook } = await supabase
+            .from("books")
+            .select("*")
+            .eq("id", id)
+            .maybeSingle();
+
+          if (dbBook) {
+            resolvedBook = {
+              id: dbBook.id,
+              externalId: dbBook.external_id,
+              title: dbBook.title,
+              author: dbBook.author,
+              description: dbBook.description || "",
+              coverUrl:
+                dbBook.cover_url ||
+                "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80",
+              isbn: dbBook.isbn,
+              genres: dbBook.genres || [dbBook.genre || "Fiction"],
+              pageCount: dbBook.page_count || 300,
+              publishedDate: dbBook.published_date || "2023",
+              rating: dbBook.rating ? Number(dbBook.rating) : 4.5,
+              moods: dbBook.moods || [],
+            };
           }
         }
 
+        if (!resolvedBook) {
+          const res = await fetch(`/api/books/${id}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.book) resolvedBook = data.book;
+          }
+        }
+
+        if (!resolvedBook) {
+          resolvedBook = BOOKS[0];
+        }
+        setBook(resolvedBook);
+
         // 2. Fetch User status, notes, quotes if user is logged in
         if (isConfigured && user) {
-          const supabase = createClient();
-          const { data: ubData } = await supabase
-            .from("user_books")
-            .select("*")
-            .eq("user_id", user.id)
-            .eq("book_id", id)
-            .maybeSingle();
+          const { userBook: foundUb, dbBookId } = await getUserBookForBook(
+            user.id,
+            id,
+            resolvedBook?.title
+          );
 
-          if (ubData) {
-            setUserBook({
-              id: ubData.id,
-              bookId: ubData.book_id,
-              status: ubData.status,
-              currentPage: ubData.current_page || 0,
-              startedAt: ubData.started_at,
-              finishedAt: ubData.finished_at,
-              rating: ubData.rating ? Number(ubData.rating) : undefined,
-              isFavorite: Boolean(ubData.is_favorite),
-              source: ubData.source || "manual",
-              progress: Math.min(100, Math.round(((ubData.current_page || 0) / (staticMatch?.pageCount || 300)) * 100)),
-            });
+          if (foundUb) {
+            setUserBook(foundUb);
+          } else {
+            setUserBook(null);
           }
 
-          // Fetch Notes
-          const { data: noteData } = await supabase
-            .from("notes")
-            .select("*")
-            .eq("user_id", user.id)
-            .eq("book_id", id);
+          const targetBookIdForQueries = dbBookId || (isValidUuid(id) ? id : null);
+          if (targetBookIdForQueries) {
+            const supabase = createClient();
+            // Fetch Notes
+            const { data: noteData } = await supabase
+              .from("notes")
+              .select("*")
+              .eq("user_id", user.id)
+              .eq("book_id", targetBookIdForQueries);
 
-          if (noteData) {
-            setNotes(
-              noteData.map((n: any) => ({
-                id: n.id,
-                bookId: n.book_id,
-                content: n.content,
-                category: n.category,
-                pageNumber: n.page_number,
-                isShared: Boolean(n.is_shared),
-                createdAt: n.created_at,
-              }))
-            );
-          }
+            if (noteData) {
+              setNotes(
+                noteData.map((n: any) => ({
+                  id: n.id,
+                  bookId: n.book_id,
+                  content: n.content,
+                  category: n.category,
+                  pageNumber: n.page_number,
+                  isShared: Boolean(n.is_shared),
+                  createdAt: n.created_at,
+                }))
+              );
+            }
 
-          // Fetch Quotes
-          const { data: quoteData } = await supabase
-            .from("quotes")
-            .select("*")
-            .eq("user_id", user.id)
-            .eq("book_id", id);
+            // Fetch Quotes
+            const { data: quoteData } = await supabase
+              .from("quotes")
+              .select("*")
+              .eq("user_id", user.id)
+              .eq("book_id", targetBookIdForQueries);
 
-          if (quoteData) {
-            setQuotes(
-              quoteData.map((q: any) => ({
-                id: q.id,
-                bookId: q.book_id,
-                text: q.quote,
-                theme: q.theme,
-                pageNumber: q.page_number,
-                isShared: Boolean(q.is_shared),
-                createdAt: q.created_at,
-              }))
-            );
+            if (quoteData) {
+              setQuotes(
+                quoteData.map((q: any) => ({
+                  id: q.id,
+                  bookId: q.book_id,
+                  text: q.quote,
+                  theme: q.theme,
+                  pageNumber: q.page_number,
+                  isShared: Boolean(q.is_shared),
+                  createdAt: q.created_at,
+                }))
+              );
+            }
           }
         }
 
@@ -142,82 +175,194 @@ export default function BookPage({
     loadBookData();
   }, [id, isConfigured, user]);
 
-  async function updateBookStatus(status: UserBook["status"], initialPage = 0) {
+  const isSaved = Boolean(userBook);
+
+  async function handleAddToLibrary() {
     if (!book) return;
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+
+    // 1. Validate session
+    if (!user) {
+      setFeedbackError("Please sign in to add books to your library.");
+      return;
+    }
+
+    // 2. If already saved, confirm state and prevent redundant requests
+    if (isSaved) {
+      setFeedbackSuccess("This book is already in your library!");
+      return;
+    }
+
     setActionLoading(true);
 
-    const updatedUb: UserBook = {
-      id: userBook?.id || `ub-${Date.now()}`,
-      bookId: book.id,
-      status,
-      currentPage: initialPage,
-      isFavorite: userBook?.isFavorite || false,
-      progress: Math.min(100, Math.round((initialPage / book.pageCount) * 100)),
-      source: "manual",
-      startedAt: new Date().toISOString(),
-    };
-    setUserBook(updatedUb);
+    try {
+      // 3. Save book and library relationship to Supabase
+      const { userBook: savedUb } = await saveBookToLibrary({
+        userId: user.id,
+        book: {
+          id: book.id,
+          externalId: book.externalId || (isValidUuid(book.id) ? undefined : book.id),
+          title: book.title,
+          author: book.author,
+          description: book.description,
+          coverUrl: book.coverUrl,
+          isbn: book.isbn,
+          genres: book.genres,
+          genre: book.genres?.[0] || "Fiction",
+          pageCount: book.pageCount,
+          publishedDate: book.publishedDate,
+          rating: book.rating,
+          moods: book.moods,
+        },
+        status: "want",
+        currentPage: 0,
+        isFavorite: false,
+      });
 
-    if (isConfigured && user) {
-      try {
-        const supabase = createClient();
-        await supabase.from("user_books").upsert({
-          user_id: user.id,
-          book_id: book.id,
-          status,
-          current_page: initialPage,
-          is_favorite: updatedUb.isFavorite,
-          started_at: new Date().toISOString(),
-          source: "manual",
-        }, { onConflict: "user_id,book_id" });
-      } catch (e) {
-        console.warn("User book update error:", e);
-      }
+      // 4. Wait for database operation to succeed; only then turn button green
+      setUserBook(savedUb);
+      setFeedbackSuccess("Book successfully added to your library!");
+    } catch (err: any) {
+      // 5. If saving fails, keep button in original state and display clear error message
+      console.error("Save to library error:", err);
+      setFeedbackError(
+        err?.message || "Failed to save book to your library. Please try again."
+      );
+    } finally {
+      setActionLoading(false);
     }
-    setActionLoading(false);
+  }
+
+  async function handleStartReading() {
+    if (!book) return;
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+
+    if (!user) {
+      setFeedbackError("Please sign in to start reading this book.");
+      return;
+    }
+
+    setActionLoading(true);
+
+    try {
+      const { userBook: savedUb } = await saveBookToLibrary({
+        userId: user.id,
+        book: {
+          id: book.id,
+          externalId: book.externalId || (isValidUuid(book.id) ? undefined : book.id),
+          title: book.title,
+          author: book.author,
+          description: book.description,
+          coverUrl: book.coverUrl,
+          isbn: book.isbn,
+          genres: book.genres,
+          genre: book.genres?.[0] || "Fiction",
+          pageCount: book.pageCount,
+          publishedDate: book.publishedDate,
+          rating: book.rating,
+          moods: book.moods,
+        },
+        status: "reading",
+        currentPage: userBook?.currentPage && userBook.currentPage > 0 ? userBook.currentPage : 1,
+        isFavorite: userBook?.isFavorite || false,
+        rating: userBook?.rating,
+      });
+
+      setUserBook(savedUb);
+      setFeedbackSuccess("Book marked as currently reading!");
+    } catch (err: any) {
+      console.error("Start reading error:", err);
+      setFeedbackError(
+        err?.message || "Failed to update reading status. Please try again."
+      );
+    } finally {
+      setActionLoading(false);
+    }
   }
 
   async function toggleFavorite() {
     if (!book) return;
-    const newFav = !userBook?.isFavorite;
-    const updatedUb: UserBook = {
-      id: userBook?.id || `ub-${Date.now()}`,
-      bookId: book.id,
-      status: userBook?.status || "want",
-      currentPage: userBook?.currentPage || 0,
-      isFavorite: newFav,
-      progress: userBook?.progress || 0,
-      source: "manual",
-    };
-    setUserBook(updatedUb);
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
 
-    if (isConfigured && user) {
-      try {
-        const supabase = createClient();
-        await supabase.from("user_books").upsert({
-          user_id: user.id,
-          book_id: book.id,
-          status: updatedUb.status,
-          current_page: updatedUb.currentPage,
-          is_favorite: newFav,
-        }, { onConflict: "user_id,book_id" });
-      } catch (e) {
-        console.warn("Toggle favorite error:", e);
-      }
+    if (!user) {
+      setFeedbackError("Please sign in to save books to favorites.");
+      return;
+    }
+
+    const newFav = !userBook?.isFavorite;
+
+    try {
+      const { userBook: savedUb } = await saveBookToLibrary({
+        userId: user.id,
+        book: {
+          id: book.id,
+          externalId: book.externalId || (isValidUuid(book.id) ? undefined : book.id),
+          title: book.title,
+          author: book.author,
+          description: book.description,
+          coverUrl: book.coverUrl,
+          isbn: book.isbn,
+          genres: book.genres,
+          genre: book.genres?.[0] || "Fiction",
+          pageCount: book.pageCount,
+          publishedDate: book.publishedDate,
+          rating: book.rating,
+          moods: book.moods,
+        },
+        status: userBook?.status || "want",
+        currentPage: userBook?.currentPage || 0,
+        isFavorite: newFav,
+        rating: userBook?.rating,
+      });
+
+      setUserBook(savedUb);
+    } catch (err: any) {
+      console.error("Toggle favorite error:", err);
+      setFeedbackError(err?.message || "Failed to update favorite status.");
     }
   }
 
-  async function setRating(rating: number) {
+  async function setRating(newRating: number) {
     if (!book) return;
-    setUserBook((prev) => prev ? { ...prev, rating } : null);
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
 
-    if (isConfigured && user) {
-      try {
-        const supabase = createClient();
-        await supabase.from("user_books").update({ rating }).eq("user_id", user.id).eq("book_id", book.id);
-      } catch (e) {
-        console.warn("Set rating error:", e);
-      }
+    if (!user) {
+      setFeedbackError("Please sign in to rate this book.");
+      return;
+    }
+
+    try {
+      const { userBook: savedUb } = await saveBookToLibrary({
+        userId: user.id,
+        book: {
+          id: book.id,
+          externalId: book.externalId || (isValidUuid(book.id) ? undefined : book.id),
+          title: book.title,
+          author: book.author,
+          description: book.description,
+          coverUrl: book.coverUrl,
+          isbn: book.isbn,
+          genres: book.genres,
+          genre: book.genres?.[0] || "Fiction",
+          pageCount: book.pageCount,
+          publishedDate: book.publishedDate,
+          rating: book.rating,
+          moods: book.moods,
+        },
+        status: userBook?.status || "want",
+        currentPage: userBook?.currentPage || 0,
+        isFavorite: userBook?.isFavorite || false,
+        rating: newRating,
+      });
+
+      setUserBook(savedUb);
+    } catch (err: any) {
+      console.error("Set rating error:", err);
+      setFeedbackError(err?.message || "Failed to set rating.");
     }
   }
 
@@ -262,25 +407,42 @@ export default function BookPage({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Button
-                variant={userBook?.status === "want" ? "secondary" : "primary"}
+                variant={isSaved ? "secondary" : "primary"}
                 className="w-full text-xs sm:text-sm"
-                onClick={() => updateBookStatus("want")}
+                onClick={handleAddToLibrary}
                 disabled={actionLoading}
               >
-                <PlusCircle className="h-4 w-4" /> Add to Library
+                {actionLoading && !isSaved ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : isSaved ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <PlusCircle className="h-4 w-4" />
+                )}
+                {actionLoading && !isSaved
+                  ? "Saving..."
+                  : isSaved
+                    ? "Added to My Library"
+                    : "Add to My Library"}
               </Button>
               <Button
                 variant={userBook?.status === "reading" ? "secondary" : "outline"}
                 className="w-full text-xs sm:text-sm"
-                onClick={() => updateBookStatus("reading", userBook?.currentPage || 1)}
+                onClick={handleStartReading}
                 disabled={actionLoading}
               >
-                <PlayCircle className="h-4 w-4" /> Start Reading
+                {userBook?.status === "reading" ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <PlayCircle className="h-4 w-4" />
+                )}
+                {userBook?.status === "reading" ? "Reading Now" : "Start Reading"}
               </Button>
               <Button
                 variant="outline"
                 className="w-full text-xs sm:text-sm"
-                onClick={() => updateBookStatus("want")}
+                onClick={handleAddToLibrary}
+                disabled={actionLoading}
               >
                 <Bookmark className="h-4 w-4" /> Wishlist
               </Button>
@@ -290,6 +452,20 @@ export default function BookPage({
                 </Button>
               </Link>
             </div>
+
+            {feedbackError && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-500 mt-0.5" />
+                <span>{feedbackError}</span>
+              </div>
+            )}
+            {feedbackSuccess && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-sage-200 bg-sage-50 p-3 text-xs text-sage-700">
+                <Check className="h-4 w-4 shrink-0 text-sage-600 mt-0.5" />
+                <span>{feedbackSuccess}</span>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -304,7 +480,8 @@ export default function BookPage({
             <button
               type="button"
               onClick={toggleFavorite}
-              className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl text-sm font-medium text-rose-500 transition hover:bg-rose-50"
+              disabled={actionLoading}
+              className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl text-sm font-medium text-rose-500 transition hover:bg-rose-50 disabled:opacity-50"
             >
               <Heart className={`h-4 w-4 ${userBook?.isFavorite ? "fill-rose-500" : ""}`} />{" "}
               {userBook?.isFavorite ? "Saved in Favorites" : "Save to favorites"}

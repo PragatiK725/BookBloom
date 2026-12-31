@@ -13,8 +13,10 @@ import type {
 } from "./types";
 
 // Curated book covers (public CDN, no auth required)
-const cover = (id: string) =>
-  `https://covers.openlibrary.org/b/olid/${id}-L.jpg`;
+const cover = (id: string | number) =>
+  typeof id === "number" || /^\d+$/.test(String(id))
+    ? `https://covers.openlibrary.org/b/id/${id}-L.jpg`
+    : `https://covers.openlibrary.org/b/olid/${id}-L.jpg`;
 
 export const BOOKS: Book[] = [
   {
@@ -52,7 +54,7 @@ export const BOOKS: Book[] = [
     author: "Taylor Jenkins Reid",
     description:
       "Aging and reclusive Hollywood movie icon Evelyn Hugo is finally ready to tell the truth about her glamorous and scandalous life.",
-    coverUrl: cover("OL17286628M"),
+    coverUrl: cover("8354226"),
     genres: ["Fiction", "Romance", "Historical Fiction"],
     pageCount: 400,
     publishedDate: "2017-06-13",
@@ -66,7 +68,7 @@ export const BOOKS: Book[] = [
     author: "Kazuo Ishiguro",
     description:
       "From her place in the store, Klara, an Artificial Friend with outstanding observational qualities, watches carefully the behavior of those who come in to browse.",
-    coverUrl: cover("OL26375830M"),
+    coverUrl: cover("10648686"),
     genres: ["Sci-Fi", "Fiction", "Literary"],
     pageCount: 320,
     publishedDate: "2021-03-02",
@@ -80,7 +82,7 @@ export const BOOKS: Book[] = [
     author: "Alex Michaelides",
     description:
       "Alicia Berenson's life is seemingly perfect. A famous painter married to an in-demand fashion photographer, she lives in a grand house in a desirable London neighborhood.",
-    coverUrl: cover("OL19884170M"),
+    coverUrl: cover("9407338"),
     genres: ["Mystery", "Thriller", "Fiction"],
     pageCount: 336,
     publishedDate: "2019-02-05",
@@ -108,7 +110,7 @@ export const BOOKS: Book[] = [
     author: "Gabrielle Zevin",
     description:
       "On a bitter-cold day, in the December of his junior year at Harvard, Sam Masur exits a subway car and sees, amid the hordes, Sadie Green.",
-    coverUrl: cover("OL32161293M"),
+    coverUrl: cover("12859975"),
     genres: ["Fiction", "Literary", "Contemporary"],
     pageCount: 416,
     publishedDate: "2022-07-05",
@@ -192,7 +194,7 @@ export const BOOKS: Book[] = [
     author: "Min Jin Lee",
     description:
       "A sweeping saga of four generations of a Korean family forging an unforgettable story of love, sacrifice, and ambition.",
-    coverUrl: cover("OL17801150M"),
+    coverUrl: cover("8044605"),
     genres: ["Historical Fiction", "Literary", "Fiction"],
     pageCount: 496,
     publishedDate: "2017-02-07",
@@ -220,7 +222,7 @@ export const BOOKS: Book[] = [
     author: "Madeline Miller",
     description:
       "Greece in the age of heroes. Patroclus, an awkward young prince, has been exiled to the kingdom of Phthia to be raised in the shadow of King Peleus and his golden son, Achilles.",
-    coverUrl: cover("OL21137634M"),
+    coverUrl: cover("7098465"),
     genres: ["Historical Fiction", "Romance", "Fantasy"],
     pageCount: 378,
     publishedDate: "2011-03-04",
@@ -262,7 +264,7 @@ export const BOOKS: Book[] = [
     author: "Erin Morgenstern",
     description:
       "A magical competition between two young illusionists, set in an enigmatic circus that opens only at night.",
-    coverUrl: cover("OL17924620M"),
+    coverUrl: cover("8773134"),
     genres: ["Fantasy", "Romance", "Fiction"],
     pageCount: 387,
     publishedDate: "2011-09-13",
@@ -276,7 +278,7 @@ export const BOOKS: Book[] = [
     author: "Taylor Jenkins Reid",
     description:
       "A gripping novel about the whirlwind rise of a rock band in the 1970s and the secrets that threaten to tear them apart.",
-    coverUrl: cover("OL19955302M"),
+    coverUrl: cover("8742674"),
     genres: ["Fiction", "Historical Fiction", "Romance"],
     pageCount: 368,
     publishedDate: "2019-03-05",

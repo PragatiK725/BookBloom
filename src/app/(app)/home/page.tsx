@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { Container, Card, SectionTitle, Badge, Button, EmptyState } from "@/components/ui";
 import { BookCard, BookCover } from "@/components/book-card";
-import { getGreeting, BOOKS } from "@/lib/data";
+import { getGreeting, BOOKS, getTrendingBooks } from "@/lib/data";
 import {
   Flame,
   BookOpen,
@@ -83,17 +83,7 @@ export default function HomePage() {
         // If not authenticated or not configured, start with clean zero state
         setUserBooks([]);
         setRecommended(BOOKS.slice(0, 4));
-        setTrendingBooks(
-          BOOKS.slice(0, 7).map((b, i) => ({
-            book: b,
-            trending: {
-              bookId: b.id,
-              trendScore: 98 - i * 3,
-              mentions: 12400 - i * 1100,
-              week: "2026-W34",
-            },
-          }))
-        );
+        setTrendingBooks(getTrendingBooks().slice(0, 7));
         setWeeklyPages(0);
         setStreakDays(0);
         setLoading(false);
@@ -175,43 +165,44 @@ export default function HomePage() {
           .limit(7);
 
         if (trendData && trendData.length > 0) {
-          const parsedTrends = trendData.map((t: any) => ({
-            book: {
-              id: t.books?.id || t.book_id,
-              externalId: t.books?.external_id,
-              title: t.books?.title || "Trending Title",
-              author: t.books?.author || "Popular Author",
-              description: t.books?.description || "",
-              coverUrl: t.books?.cover_url || "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80",
-              isbn: t.books?.isbn,
-              genres: t.books?.genres || [t.books?.genre || "Fiction"],
-              pageCount: t.books?.page_count || 320,
-              publishedDate: t.books?.published_date || "2023",
-              rating: t.books?.rating ? Number(t.books.rating) : 4.5,
-              moods: t.books?.moods || [],
-            },
-            trending: {
-              bookId: t.book_id,
-              trendScore: Number(t.trend_score),
-              week: t.week,
-              source: t.source,
-              mentions: t.mentions,
-              pickOfWeek: Boolean(t.pick_of_week),
-            },
-          }));
+          const parsedTrends = trendData.map((t: any) => {
+            const staticMatch = BOOKS.find(
+              (b) =>
+                b.id === t.books?.id ||
+                b.externalId === t.books?.external_id ||
+                (t.books?.title && b.title.toLowerCase().trim() === t.books.title.toLowerCase().trim())
+            );
+            return {
+              book: {
+                id: t.books?.id || t.book_id,
+                externalId: t.books?.external_id,
+                title: t.books?.title || staticMatch?.title || "Trending Title",
+                author: t.books?.author || staticMatch?.author || "Popular Author",
+                description: t.books?.description || staticMatch?.description || "",
+                coverUrl:
+                  staticMatch?.coverUrl ||
+                  t.books?.cover_url ||
+                  "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80",
+                isbn: t.books?.isbn || staticMatch?.isbn,
+                genres: t.books?.genres || [t.books?.genre || staticMatch?.genres?.[0] || "Fiction"],
+                pageCount: t.books?.page_count || staticMatch?.pageCount || 320,
+                publishedDate: t.books?.published_date || staticMatch?.publishedDate || "2023",
+                rating: t.books?.rating ? Number(t.books.rating) : (staticMatch?.rating || 4.5),
+                moods: t.books?.moods || staticMatch?.moods || [],
+              },
+              trending: {
+                bookId: t.book_id,
+                trendScore: Number(t.trend_score),
+                week: t.week,
+                source: t.source,
+                mentions: t.mentions,
+                pickOfWeek: Boolean(t.pick_of_week),
+              },
+            };
+          });
           setTrendingBooks(parsedTrends);
         } else {
-          setTrendingBooks(
-            BOOKS.slice(0, 7).map((b, i) => ({
-              book: b,
-              trending: {
-                bookId: b.id,
-                trendScore: 98 - i * 3,
-                mentions: 12400 - i * 1100,
-                week: "2026-W34",
-              },
-            }))
-          );
+          setTrendingBooks(getTrendingBooks().slice(0, 7));
         }
 
         // 4. Personalized Recommendations based on user preferences

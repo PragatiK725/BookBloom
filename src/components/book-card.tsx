@@ -1,9 +1,12 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Heart, BookOpen, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "./ui";
-import type { Book } from "@/lib/types";
+import type { Book, UserBook } from "@/lib/types";
 import { getUserBookByBookId } from "@/lib/data";
 
 export function BookCover({
@@ -12,30 +15,47 @@ export function BookCover({
   className,
   showStatus = false,
   linkable = true,
+  userStatus,
 }: {
   book: Book;
   size?: "sm" | "md" | "lg" | "xl";
   className?: string;
   showStatus?: boolean;
   linkable?: boolean;
+  userStatus?: UserBook | null;
 }) {
+  const [imgError, setImgError] = useState(false);
   const dims = {
     sm: { w: 100, h: 150 },
     md: { w: 160, h: 240 },
     lg: { w: 220, h: 330 },
     xl: { w: 280, h: 420 },
   }[size];
-  const userBook = showStatus ? getUserBookByBookId(book.id) : null;
+  const userBook = userStatus !== undefined ? userStatus : (showStatus ? getUserBookByBookId(book.id) : null);
+  const hasValidCover = Boolean(book.coverUrl) && !imgError;
 
   const contents = (
     <div className="relative h-full w-full">
-      <Image
-        src={book.coverUrl}
-        alt={book.title}
-        fill
-        sizes={`${dims.w}px`}
-        className="object-cover transition-transform duration-500 group-hover:scale-105"
-      />
+      {hasValidCover ? (
+        <Image
+          src={book.coverUrl}
+          alt={book.title}
+          fill
+          sizes={`${dims.w}px`}
+          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          onError={() => setImgError(true)}
+        />
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center p-3 text-center bg-gradient-to-br from-cream-200 via-rose-50/60 to-sage-50/60 select-none">
+          <BookOpen className="h-6 w-6 text-rose-400 mb-2 opacity-80" />
+          <p className="line-clamp-3 font-display text-xs font-semibold text-ink-900 leading-tight">
+            {book.title}
+          </p>
+          <p className="line-clamp-1 mt-1 text-[10px] text-ink-500">
+            {book.author}
+          </p>
+        </div>
+      )}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-900/80 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
         <p className="line-clamp-2 text-xs font-medium text-white">
           {book.title}
