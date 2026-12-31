@@ -67,11 +67,16 @@ const config: Config = {
           "0%, 100%": { transform: "scale(1)", opacity: "0.7" },
           "50%": { transform: "scale(1.05)", opacity: "1" },
         },
+        "float-slow": {
+          "0%, 100%": { transform: "translateY(0px)" },
+          "50%": { transform: "translateY(-6px)" },
+        },
       },
       animation: {
         "fade-in": "fade-in 0.4s ease-out forwards",
         "slide-up": "slide-up 0.5s ease-out forwards",
         "bloom-pulse": "bloom-pulse 2.5s ease-in-out infinite",
+        "float-slow": "float-slow 7s ease-in-out infinite",
       },
     },
   },

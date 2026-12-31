@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BookOpen, Mail, Lock, ArrowRight, AlertCircle, Loader2 } from "lucide-react";
@@ -144,24 +145,12 @@ export default function LoginPage() {
             <div className="h-px flex-1 bg-cream-200" />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setEmail("demo@bookbloom.app");
-                setPassword("bloom123456");
-              }}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-cream-300 bg-white/70 text-sm font-medium text-ink-700 transition hover:bg-white"
-            >
-              <span>🌸</span> Demo Fill
-            </button>
-            <Link
-              href="/signup"
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-cream-300 bg-white/70 text-sm font-medium text-ink-700 transition hover:bg-white"
-            >
-              <span>✨</span> Sign up
-            </Link>
-          </div>
+          <Link
+            href="/signup"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-cream-300 bg-white/70 text-sm font-medium text-ink-700 transition hover:bg-white"
+          >
+            <span>✨</span> Sign up
+          </Link>
 
           <p className="mt-8 text-center text-sm text-ink-500">
             New to BookBloom?{" "}
@@ -173,24 +162,88 @@ export default function LoginPage() {
       </div>
 
       {/* Right — illustration */}
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-rose-100 via-cream-100 to-sage-100 lg:flex">
-        <div className="absolute -right-32 top-20 h-96 w-96 rounded-full bg-rose-200/40 blur-3xl" />
-        <div className="absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-sage-200/40 blur-3xl" />
-        <div className="relative z-10 flex flex-1 flex-col items-center justify-center p-12 text-center">
-          <div className="mb-8 grid grid-cols-3 gap-4">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div
-                key={i}
-                className="h-32 w-24 rounded-lg bg-white/70 shadow-soft backdrop-blur transition-transform hover:scale-105"
-                style={{
-                  transform: `rotate(${(i % 2 === 0 ? -1 : 1) * (i * 1.5)}deg)`,
-                }}
-              >
-                <div className="h-full w-full rounded-lg bg-gradient-to-br from-rose-200/30 to-sage-200/30" />
+      <div className="relative flex overflow-hidden border-t border-cream-200/60 bg-gradient-to-br from-rose-100 via-cream-100 to-sage-100 lg:border-l lg:border-t-0">
+        <div className="pointer-events-none absolute -right-28 top-12 h-96 w-96 rounded-full bg-rose-200/50 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -left-24 h-96 w-96 rounded-full bg-sage-200/50 blur-3xl" />
+        <div className="pointer-events-none absolute left-1/2 top-1/3 h-64 w-64 -translate-x-1/2 rounded-full bg-cream-50/70 blur-3xl" />
+
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-12 sm:px-12 lg:px-10 lg:py-10 xl:px-14 xl:py-12">
+          {/* Editorial floating book collage */}
+          <div className="relative aspect-[5/4] w-full max-w-[460px] lg:max-w-[540px]">
+            {/* Centerpiece: open book blooming with roses */}
+            <div className="animate-float-slow absolute left-[18%] top-0 z-20 w-[64%]">
+              <div className="group -rotate-1 overflow-hidden rounded-2xl border border-white/90 bg-white/85 p-1.5 shadow-[0_20px_44px_-16px_rgba(31,27,22,0.18)] backdrop-blur-sm transition-transform duration-500 hover:z-40 hover:rotate-0 hover:scale-[1.03]">
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#FDF5F3]">
+                  <Image
+                    src="/images/login/open-book-blossoms.jpg"
+                    alt="Open hardcover book blooming with blush roses and sage leaves"
+                    fill
+                    sizes="(max-width: 1024px) 60vw, 360px"
+                    className="object-cover"
+                    priority
+                  />
+                </div>
               </div>
-            ))}
+            </div>
+
+            {/* Bottom-left: stacked vintage books & teacup */}
+            <div
+              className="animate-float-slow absolute bottom-[2%] left-[0%] z-30 w-[34%]"
+              style={{ animationDelay: "1.4s" }}
+            >
+              <div className="group -rotate-3 overflow-hidden rounded-2xl border border-white/90 bg-white/85 p-1.5 shadow-[0_18px_36px_-14px_rgba(31,27,22,0.18)] backdrop-blur-sm transition-transform duration-500 hover:z-40 hover:-rotate-1 hover:scale-[1.04]">
+                <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#FAF5EC]">
+                  <Image
+                    src="/images/login/books-stack.jpg"
+                    alt="Stack of blush, cream, and sage cloth-bound books topped with a teacup and rosebuds"
+                    fill
+                    sizes="(max-width: 1024px) 32vw, 200px"
+                    className="object-cover"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom-right: linen reading journal & pressed-flower bookmark */}
+            <div
+              className="animate-float-slow absolute bottom-[5%] right-[0%] z-10 w-[33%]"
+              style={{ animationDelay: "2.6s" }}
+            >
+              <div className="group rotate-3 overflow-hidden rounded-2xl border border-white/90 bg-white/85 p-1.5 shadow-[0_18px_36px_-14px_rgba(31,27,22,0.16)] backdrop-blur-sm transition-transform duration-500 hover:z-40 hover:rotate-1 hover:scale-[1.04]">
+                <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#F8F1E5]">
+                  <Image
+                    src="/images/login/reading-journal.jpg"
+                    alt="Open linen reading journal with a blush silk ribbon, brass fountain pen, and pressed-flower bookmark"
+                    fill
+                    sizes="(max-width: 1024px) 32vw, 200px"
+                    className="object-cover"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom-center: muted sage book & vintage reading glasses */}
+            <div
+              className="animate-float-slow absolute bottom-0 left-[33.5%] z-30 w-[33%]"
+              style={{ animationDelay: "0.8s" }}
+            >
+              <div className="group rotate-2 overflow-hidden rounded-2xl border border-white/90 bg-white/85 p-1.5 shadow-[0_18px_36px_-14px_rgba(31,27,22,0.18)] backdrop-blur-sm transition-transform duration-500 hover:z-40 hover:rotate-0 hover:scale-[1.04]">
+                <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#F2F6F0]">
+                  <Image
+                    src="/images/login/sage-book-glasses.jpg"
+                    alt="Sage-green hardcover book with a blush ribbon bookmark, gold reading glasses, and botanical sprig"
+                    fill
+                    sizes="(max-width: 1024px) 30vw, 190px"
+                    className="object-cover"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
-          <Quote />
+
+          <div className="mt-8 flex w-full justify-center xl:mt-10">
+            <Quote />
+          </div>
         </div>
       </div>
     </div>

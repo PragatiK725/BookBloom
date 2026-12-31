@@ -22,7 +22,7 @@ export default function LandingPage() {
           href="/login"
           className="rounded-full border border-cream-300 bg-white/70 px-5 py-2 text-sm font-medium text-ink-800 shadow-soft backdrop-blur transition-all hover:bg-white"
         >
-          Sign in
+          Log in
         </Link>
       </header>
 
@@ -36,23 +36,17 @@ export default function LandingPage() {
           <span className="gradient-text-bloom">Remember. Connect.</span>
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-ink-600 sm:text-xl">
-          Your entire reading life — books, notes, quotes, words you've learned,
-          book clubs, and personalized discoveries — in one cozy, blooming
-          corner of the internet.
+          Your entire reading life, including books, notes, quotes, words you've
+          learned, book clubs, and personalized discoveries, in one cozy,
+          blooming corner of the internet.
         </p>
-        <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
+        <div className="mt-10 flex items-center justify-center">
           <Link
             href="/signup"
             className="group inline-flex h-14 w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-rose-300 to-rose-500 px-8 text-base font-semibold text-white shadow-bloom transition-all hover:scale-[1.02] hover:shadow-2xl"
           >
             Start your bloom
             <span className="transition-transform group-hover:translate-x-1">→</span>
-          </Link>
-          <Link
-            href="/login"
-            className="inline-flex h-14 w-full sm:w-auto items-center justify-center rounded-2xl border border-cream-300 bg-white/70 px-8 text-base font-semibold text-ink-800 shadow-soft backdrop-blur transition-all hover:bg-white hover:border-cream-400"
-          >
-            Sign in
           </Link>
         </div>
         <p className="mt-4 text-xs text-ink-500">
@@ -62,7 +56,7 @@ export default function LandingPage() {
 
       <footer className="relative z-10 border-t border-cream-200/60 py-8 text-center text-sm text-ink-500">
         <p>
-          Made with 🌸 for readers — BookBloom
+          Made with 🌸 for readers by BookBloom
         </p>
       </footer>
     </div>
