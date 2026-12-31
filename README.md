@@ -1,6 +1,6 @@
 # BookBloom — Discover. Read. Remember. Connect.
 
-A polished, modern full-stack web application that is an AI-powered reading companion. Built for the hackathon.
+A polished, modern full-stack web application that is an AI-powered reading companion. Built with love for readers.
 
 ## Tech stack
 
